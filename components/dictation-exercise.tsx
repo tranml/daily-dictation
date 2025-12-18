@@ -82,6 +82,10 @@ export function DictationExercise({
   const [selectionOffset, setSelectionOffset] = useState<{ start: number; end: number } | null>(null)
   const [isCopied, setIsCopied] = useState<boolean>(false)
   const [showMineText, setShowMineText] = useState(false)
+  const [showPhrases, setShowPhrases] = useState(false)
+  const [phrasesData, setPhrasesData] = useState<Record<string, { explanation: string; examples: Array<{ en: string; vi: string }> }> | null>(null)
+  const [selectedPhrase, setSelectedPhrase] = useState<string | null>(null)
+  const [isLoadingPhrases, setIsLoadingPhrases] = useState(false)
 
   const audioRef = useRef<HTMLAudioElement>(null)
   const listContainerRef = useRef<HTMLDivElement>(null)
@@ -263,6 +267,55 @@ export function DictationExercise({
 
   const { words, ipaWords } = getWordPairs()
 
+  const highlightPhrasesInText = (text: string): React.ReactNode => {
+    if (!showPhrases || !phrasesData) {
+      return text
+    }
+
+    const phrases = Object.keys(phrasesData).sort((a, b) => b.length - a.length)
+    const parts: React.ReactNode[] = []
+    let remainingText = text
+    let currentIndex = 0
+
+    while (remainingText.length > 0) {
+      let foundPhrase = false
+
+      for (const phrase of phrases) {
+        const lowerRemaining = remainingText.toLowerCase()
+        const lowerPhrase = phrase.toLowerCase()
+        const phraseIndex = lowerRemaining.indexOf(lowerPhrase)
+
+        if (phraseIndex === 0) {
+          const actualPhrase = remainingText.substring(0, phrase.length)
+          parts.push(
+            <span
+              key={currentIndex}
+              className="bg-[#1DB954]/20 border-b-2 border-[#1DB954] cursor-pointer hover:bg-[#1DB954]/30 transition-colors px-0.5"
+              onClick={(e) => {
+                e.stopPropagation()
+                setSelectedPhrase(phrase)
+              }}
+            >
+              {actualPhrase}
+            </span>
+          )
+          remainingText = remainingText.substring(phrase.length)
+          currentIndex += phrase.length
+          foundPhrase = true
+          break
+        }
+      }
+
+      if (!foundPhrase) {
+        parts.push(remainingText[0])
+        remainingText = remainingText.substring(1)
+        currentIndex++
+      }
+    }
+
+    return <>{parts}</>
+  }
+
   const handleTextSelection = () => {
     const selection = window.getSelection()
     const selectedStr = selection?.toString().trim() || ""
@@ -327,6 +380,27 @@ export function DictationExercise({
       document.removeEventListener("keyup", handleTextSelection)
     }
   }, [transcript, transcriptViewMode])
+
+  useEffect(() => {
+    const fetchPhrases = async () => {
+      if (showPhrases && !phrasesData && slug) {
+        setIsLoadingPhrases(true)
+        try {
+          const res = await fetch(`/api/phrases/${slug}`)
+          if (res.ok) {
+            const data = await res.json()
+            setPhrasesData(data)
+          }
+        } catch (error) {
+          console.error("Failed to fetch phrases:", error)
+        } finally {
+          setIsLoadingPhrases(false)
+        }
+      }
+    }
+
+    fetchPhrases()
+  }, [showPhrases, slug, phrasesData])
 
   if (transcript.length === 0 || !currentLine) {
     return (
@@ -477,6 +551,17 @@ export function DictationExercise({
                     </>
                   )}
                 </button>
+                <button
+                  onClick={() => setShowPhrases(!showPhrases)}
+                  disabled={isLoadingPhrases}
+                  className={`py-2 px-4 font-medium rounded-lg transition-colors text-sm ${
+                    showPhrases
+                      ? "bg-[#1DB954] hover:bg-[#1ed760] text-black"
+                      : "bg-[#282828] hover:bg-[#3e3e3e] text-[#a7a7a7]"
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  {isLoadingPhrases ? "Loading..." : "Phrases"}
+                </button>
               </div>
 
               <div className="bg-[#282828] rounded-lg p-4">
@@ -504,7 +589,7 @@ export function DictationExercise({
                                   : ""
                             }`}
                           >
-                            {cleanTarget}
+                            {highlightPhrasesInText(cleanTarget)}
                           </span>{" "}
                         </span>
                       )
@@ -681,6 +766,47 @@ export function DictationExercise({
             </div>
           </div>
         </>
+      )}
+
+      {/* Phrases Sidebar */}
+      {selectedPhrase && phrasesData && phrasesData[selectedPhrase] && (
+        <div className="fixed right-0 top-0 h-screen w-96 bg-[#181818] border-l border-white/10 z-50 overflow-y-auto shadow-2xl">
+          <div className="sticky top-0 bg-[#181818] border-b border-white/10 p-4 flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-white">Phrase Details</h3>
+            <button
+              onClick={() => setSelectedPhrase(null)}
+              className="w-8 h-8 rounded-full bg-[#282828] hover:bg-[#3e3e3e] flex items-center justify-center transition-colors"
+            >
+              <X className="w-4 h-4 text-white" />
+            </button>
+          </div>
+
+          <div className="p-4 space-y-6">
+            {/* Phrase Title */}
+            <div>
+              <h4 className="text-2xl font-bold text-[#1DB954] mb-2">{selectedPhrase}</h4>
+            </div>
+
+            {/* Explanation */}
+            <div>
+              <h5 className="text-sm font-semibold text-[#a7a7a7] uppercase tracking-wider mb-2">Explanation</h5>
+              <p className="text-white text-sm leading-relaxed">{phrasesData[selectedPhrase].explanation}</p>
+            </div>
+
+            {/* Examples */}
+            <div>
+              <h5 className="text-sm font-semibold text-[#a7a7a7] uppercase tracking-wider mb-3">Examples</h5>
+              <div className="space-y-4">
+                {phrasesData[selectedPhrase].examples.map((example, index) => (
+                  <div key={index} className="bg-[#282828] rounded-lg p-4 space-y-2">
+                    <p className="text-white text-sm leading-relaxed">{example.en}</p>
+                    <p className="text-[#a7a7a7] text-sm italic">{example.vi}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Text Selection Popover with Adjacent Sentences */}
