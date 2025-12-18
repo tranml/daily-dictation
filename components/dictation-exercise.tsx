@@ -81,6 +81,7 @@ export function DictationExercise({
   const [selectedLineIndex, setSelectedLineIndex] = useState<number | null>(null)
   const [selectionOffset, setSelectionOffset] = useState<{ start: number; end: number } | null>(null)
   const [isCopied, setIsCopied] = useState<boolean>(false)
+  const [showMineText, setShowMineText] = useState(false)
 
   const audioRef = useRef<HTMLAudioElement>(null)
   const listContainerRef = useRef<HTMLDivElement>(null)
@@ -395,6 +396,17 @@ export function DictationExercise({
                 Go to Current Line
               </button>
 
+              <div className="flex items-center justify-end gap-2 mb-4">
+                <button
+                  onClick={() => setShowMineText(!showMineText)}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    showMineText ? "bg-[#1DB954] text-black" : "bg-[#282828] text-[#b3b3b3] hover:bg-[#3e3e3e]"
+                  }`}
+                >
+                  {showMineText ? "Hide Translation" : "Show Translation"}
+                </button>
+              </div>
+
               {transcript.map((line, index) => (
                 <div
                   key={line.id}
@@ -426,15 +438,9 @@ export function DictationExercise({
                     <div className="flex-1 min-w-0">
                       {line.speaker && <span className="text-xs text-[#1DB954] font-medium">{line.speaker}</span>}
 
-                      <div className="relative group/tooltip">
-                        <p className="text-white text-sm leading-relaxed">{line.target.trim()}</p>
+                      <p className="text-white text-sm leading-relaxed">{line.target.trim()}</p>
 
-                        {line.mine && (
-                          <div className="absolute left-0 bottom-full mb-2 px-3 py-2 bg-[#3e3e3e] rounded-lg text-xs text-[#a7a7a7] opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none z-10 max-w-sm whitespace-normal shadow-lg border border-[#4a4a4a]">
-                            {line.mine}
-                          </div>
-                        )}
-                      </div>
+                      {showMineText && line.mine && <p className="text-[#a7a7a7] text-xs mt-2 italic">{line.mine}</p>}
                     </div>
 
                     <span className="text-xs text-[#a7a7a7] flex-shrink-0">{(line.end - line.start).toFixed(1)}s</span>
