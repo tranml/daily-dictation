@@ -83,7 +83,7 @@ export default async function DictationExercisePage({ params }: PageProps) {
       <header className="sticky top-0 z-10 bg-[#121212]/95 backdrop-blur-sm border-b border-white/10">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
           <Link
-            href="/"
+            href={`https://speakfc.com/media/${file.slug}`}
             className="w-10 h-10 rounded-full bg-[#282828] hover:bg-[#3e3e3e] flex items-center justify-center transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
